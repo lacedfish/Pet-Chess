@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#cfc4a4">
+<title>PET Chess — Commodore 3032</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{--g:#3dff70;--gd:#1f9e48;--gdd:#0f4a22;--screen:#010802;--case1:#d9cfb1;--case2:#c4b994;--case3:#a89d78}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#2a2822;background-image:radial-gradient(circle at 50% 0,#3a372e,#1c1b17);color:var(--g);font-family:"VT323","Courier New",monospace;font-size:19px;line-height:1.25;padding:12px;touch-action:manipulation}
+
+/* PET case */
+.pet{max-width:1100px;margin:auto;background:linear-gradient(180deg,var(--case1),var(--case2));border-radius:16px 16px 10px 10px;padding:16px 16px 12px;box-shadow:0 10px 30px #000a,inset 0 2px 0 #fff6,inset 0 -4px 0 var(--case3)}
+.bezel{background:#24231f;border-radius:20px;padding:14px;box-shadow:inset 0 0 0 2px #0008,inset 0 6px 14px #000,0 1px 0 #fff5}
+.crt{position:relative;background:var(--screen);border-radius:26px/22px;padding:16px;overflow:hidden;box-shadow:inset 0 0 70px #000,inset 0 0 26px #0b3a1a;text-shadow:0 0 6px #3dff7099}
+.crt:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(transparent 0 2px,#00000038 3px 4px),radial-gradient(ellipse at center,transparent 55%,#000b 100%)}
+.plate{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 8px 2px;color:#4a4333;font-family:Arial,Helvetica,sans-serif}
+.brand{font-weight:900;font-style:italic;font-size:22px;letter-spacing:1px;text-transform:lowercase}
+.model{font-size:13px;letter-spacing:2px;text-align:right}
+.led{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3dff70;box-shadow:0 0 8px #3dff70;margin-left:8px;vertical-align:middle}
+
+/* screen text */
+.boot{margin-bottom:12px;letter-spacing:1px}.boot .l1{font-size:22px}.ready{margin-top:2px}
+@keyframes blink{50%{opacity:0}}
+.layout{display:grid;grid-template-columns:minmax(280px,600px) minmax(260px,1fr);gap:18px}
+.panel{border:2px solid var(--gd);padding:12px;min-width:0}
+.panel h2{font-size:20px;font-weight:normal;margin:0 0 10px;letter-spacing:2px;background:var(--g);color:var(--screen);text-shadow:none;display:inline-block;padding:0 8px}
+
+/* board */
+.boardrow{display:flex;gap:8px;width:100%;max-width:600px;margin:auto}
+.evalbar{width:16px;border:2px solid var(--gd);background:var(--screen);position:relative;flex:none}
+.evalfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:var(--g);transition:height .4s}
+.evalbar.flipped .evalfill{bottom:auto;top:0}
+.evalbar:after{content:"";position:absolute;left:-2px;right:-2px;top:50%;border-top:2px solid var(--screen)}
+.board-wrap{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto 24px;flex:1;min-width:0;background:var(--g);border:2px solid var(--g);padding:4px 4px 0 0}
+.bwin{position:relative;min-width:0}
+.ranks{display:grid;grid-template-rows:repeat(8,minmax(0,1fr))}
+.filesrow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
+.ranks span,.filesrow span{display:grid;place-items:center;font-size:19px;line-height:1;color:var(--screen);text-shadow:none}
+.board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1/1;width:100%}
+.square{appearance:none;-webkit-appearance:none;border:0;border-radius:0;margin:0;padding:0;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;position:relative;cursor:pointer;font:inherit;color:inherit}
+/* light squares = PET "shaded block" dither, dark squares = black */
+.square.light{background-color:#010802;background-image:repeating-conic-gradient(#1f9e48 0 25%,#010802 0 50%);background-size:4px 4px}
+.square.dark{background:#010802}
+.square.last.light{background-image:repeating-conic-gradient(#3dff70 0 25%,#0f4a22 0 50%)}
+.square.last.dark{background:#0d4a1f}
+.square.selected{outline:3px solid #d5ffdf;outline-offset:-3px}
+.square.target:after{content:"";position:absolute;left:38%;top:38%;width:24%;height:24%;background:var(--g);box-shadow:0 0 0 2px #010802}
+.square.capture:after{content:"";position:absolute;inset:2px;border:3px solid #d5ffdf}
+.pc{position:absolute;inset:5%;pointer-events:none}
+.pc svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 2px #3dff7088)}
+.coords{position:absolute;font-size:12px;left:3px;top:0;color:#d5ffdf;text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none;z-index:2}
+.coords.rk{left:auto;right:3px}
+
+/* setup overlay */
+.setup{position:absolute;inset:0;background:#010802f2;z-index:5;display:flex;flex-direction:column;justify-content:center;gap:7px;padding:10px;overflow:auto;text-align:center}
+.setup .st{font-size:26px;letter-spacing:3px}
+.setup .sl{font-size:18px;color:var(--gd);margin-top:4px}
+.opts{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.opts button{padding:2px 8px;font-size:18px}
+.opts button.on{background:var(--g);color:var(--screen);text-shadow:none}
+#levels button{min-width:32px;padding:2px 0}
+
+/* controls */
+.controls,.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button,.filelabel,select,input[type=number]{background:var(--screen);color:var(--g);border:2px solid var(--g);border-radius:0;padding:5px 10px;font:inherit;font-size:18px;letter-spacing:1px;cursor:pointer;text-shadow:inherit}
+button:hover,.filelabel:hover,button:active,.filelabel:active{background:var(--g);color:var(--screen);text-shadow:none}
+.square:hover{filter:brightness(1.25)}
+.primary{border-style:double;border-width:4px;padding:2px 8px}
+select{max-width:100%}
+.status{margin:10px 0;min-height:26px;font-size:22px}
+.status:after{content:"█";animation:blink 1s steps(1) infinite;margin-left:6px}
+.readout{border:2px solid var(--gd);padding:8px 10px;margin:8px 0;min-height:46px}
+.small{font-size:16px;color:var(--gd)}
+.eval{font-size:32px}
+.pv{line-height:1.4;overflow-wrap:anywhere}
+.moves{height:200px;overflow:auto;border:2px solid var(--gd);padding:8px;line-height:1.6}
+.move{display:inline-block;padding:0 5px;margin:1px;cursor:pointer}
+.move:hover,.move.active{background:var(--g);color:var(--screen);text-shadow:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=file]{display:none}
+input[type=number]{width:64px}
+@media(max-width:780px){
+ body{padding:6px;font-size:18px}
+ .pet{padding:10px 8px 8px;border-radius:12px}
+ .bezel{padding:8px;border-radius:14px}
+ .crt{padding:10px;border-radius:18px/14px}
+ .layout{grid-template-columns:1fr}
+ .panel{padding:8px}
+ .setup{gap:5px;padding:6px}.setup .st{font-size:22px}
+}
+</style>
+</head>
+<body>
+<div class="pet"><div class="bezel"><div class="crt">
+
+<div class="boot">
+ <div class="l1">*** COMMODORE PET CHESS ***</div>
+ <div>32K RAM SYSTEM &nbsp;31743 BYTES FREE</div>
+ <div class="ready">READY. <span id="clock">00:00:00</span></div>
+</div>
+
+<div class="layout">
+<section class="panel"><h2>01 CHESS DISPLAY</h2>
+<div class="boardrow"><div id="evalbar" class="evalbar" title="Evaluation (white advantage)"><div id="evalfill" class="evalfill"></div></div>
+<div class="board-wrap">
+ <div id="ranks" class="ranks"></div>
+ <div class="bwin">
+ <div id="board" class="board" aria-label="Chess board"></div>
+ <div id="setup" class="setup">
+  <div class="st">NEW GAME</div>
+  <div class="sl">YOU PLAY</div>
+  <div class="opts" data-group="side"><button data-v="w" class="on">WHITE</button><button data-v="b">BLACK</button><button data-v="r">RANDOM</button></div>
+  <div class="sl">STOCKFISH IQ: <span id="lvlName"></span></div>
+  <div class="opts" id="levels" data-group="level"></div>
+  <div class="opts" style="margin-top:6px"><button id="start" class="primary">START GAME</button></div>
+  <div class="opts"><button id="freeplay">FREE PLAY / ANALYSIS</button></div>
+ </div>
+ </div>
+ <div class="corner"></div>
+ <div id="filesrow" class="filesrow"></div>
+</div></div>
+<div class="status" id="status">SET UP A NEW GAME</div>
+<div class="controls">
+<button id="back">&lt; BACK</button><button id="forward">FWD &gt;</button><button id="flip">FLIP</button><button id="new" class="primary">NEW GAME</button>
+</div>
+<div class="toolbar">
+<label class="filelabel" for="pgnfile">LOAD PGN</label><input id="pgnfile" type="file" accept=".pgn,.txt">
+<select id="gameSelect" title="Select game" disabled><option>NO PGN LOADED</option></select>
+<button id="export">SAVE PGN</button>
+</div>
+<div class="small" id="pgninfo" style="margin-top:8px">LOADING A PGN SWITCHES TO ANALYSIS MODE.</div>
+</section>
+
+<aside class="panel"><h2>02 ENGINE CONSOLE</h2>
+<div class="readout"><div class="small">ENGINE STATUS</div><div id="engineStatus">STOCKFISH 19 // NOT INITIALISED</div></div>
+<div class="row"><button id="analyse" class="primary">ANALYSE</button><button id="stop">STOP</button></div>
+<div class="readout"><div class="small">EVALUATION (WHITE POV)</div><div id="eval" class="eval">—</div><div class="small" id="depth">DEPTH — / NODES —</div></div>
+<div class="readout"><div class="small">BEST LINE</div><div id="pv" class="pv">AWAITING ENGINE ANALYSIS...</div></div>
+<h2 style="margin-top:16px">03 GAME MOVES</h2><div class="moves" id="moves">NO MOVES YET</div>
+<div class="toolbar"><button id="play">PLAY ENGINE MOVE</button><label class="row" id="thinkrow"><span class="small">ANALYSIS (SEC)</span><input id="think" type="number" min="1" max="30" value="3"></label></div>
+<div class="small" style="margin-top:10px">STOCKFISH RUNS ON THIS DEVICE (WEBASSEMBLY). FIRST START DOWNLOADS ~2 MB. PGN FILES STAY IN YOUR BROWSER.</div>
+</aside></div>
+
+</div></div>
+<div class="plate"><div class="brand">commodore</div><div class="model">PERSONAL ELECTRONIC TRANSACTOR &nbsp;3032<span class="led"></span></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ if(!window.Chess){$('status').textContent='CHESS LIBRARY FAILED TO LOAD. CHECK CONNECTION.';return;}
+
+ /* ---------- chunky 12x12 pixel pieces ---------- */
+ const BM={
+  p:["............","............","....####....","...######...","...######...","....####....",".....##.....","....####....","...######...","...######...","..########..","..########.."],
+  r:[".##.####.##.",".##.####.##.",".##########.","..########..","..########..","..########..","..########..","..########..","..########..",".##########.",".##########.",".##########."].map(s=>s.padEnd(12,'.')),
+  n:["...##.......","..####......",".#######....","#########...","##.#######..","##..#######.","#....#######",".....#######","....########","...#########","..##########","..##########"],
+  b:[".....##.....","....####....","...######...","...##.###...","...######...","....####....",".....##.....","....####....","...######...","....####....","..########..","..########.."],
+  q:["#..#.##.#..#","##.######.##",".##########.","..########..","...######...","....####....","....####....","...######...","...######...","..########..",".##########.",".##########."].map(s=>s.padEnd(12,'.')),
+  k:[".....##.....","....####....",".....##.....","...######...","..########..","..########..","...######...","....####....","...######...","..########..",".##########.",".##########."]
+ };
+ const svgCache={};
+ function pieceSvg(t,c){
+  const key=t+c;if(svgCache[key])return svgCache[key];
+  const R=BM[t],S=(x,y)=>x>=0&&y>=0&&x<12&&y<12&&R[y][x]==='#';
+  let back='',fg='';
+  for(let y=-1;y<=12;y++)for(let x=-1;x<=12;x++){
+   const on=S(x,y);let near=false;
+   if(!on){for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){if(S(x+dx,y+dy)){near=true;break;}}}
+   const cell='M'+x+' '+y+'h1v1h-1z';
+   if(on||near)back+=cell;
+   if(on){
+    if(c==='w')fg+=cell;
+    else if(!(S(x-1,y)&&S(x+1,y)&&S(x,y-1)&&S(x,y+1)))fg+=cell;   // black = outline only
+   }
+  }
+  return svgCache[key]='<svg viewBox="-1 -1 14 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg"><path d="'+back+'" fill="#010802"/><path d="'+fg+'" fill="#3dff70"/></svg>';
+ }
+
+ /* ---------- levels (IQ) ---------- */
+ const LEVELS=[
+  {n:'BEGINNER',skill:0,depth:1},{n:'NOVICE',skill:2,depth:2},{n:'CASUAL',skill:5,depth:4},{n:'CLUB PLAYER',skill:8,depth:6},
+  {n:'STRONG',skill:11,depth:8},{n:'EXPERT',skill:14,ms:500},{n:'MASTER',skill:17,ms:1000},{n:'MAXIMUM',skill:20,ms:2000}
+ ];
+
+ /* ---------- state ---------- */
+ let game=new Chess(), history=[], cursor=0, selected=null, flipped=false, pgnGames=[];
+ let mode='setup', humanColor='w', sideChoice='w', level=4;
+ let worker=null, engineReady=false, busy=false, queued=null, wantSearch=null, playWanted=false;
+ let searchKind='analyse', searchTurn='w', latestBest=null, latestBestFen=null;
+ const files='abcdefgh';
+ const gameOver=()=>game.game_over();
+
+ function saveState(){history=game.history({verbose:true});cursor=history.length;}
+ function replay(to){
+  const hs=history.slice();game=new Chess();
+  for(let i=0;i<Math.min(to,hs.length);i++)game.move({from:hs[i].from,to:hs[i].to,promotion:hs[i].promotion});
+  cursor=to;selected=null;render();
+ }
+
+ /* ---------- rendering ---------- */
+ function updateStatus(){
+  let s;
+  if(game.in_checkmate()){
+   const winner=game.turn()==='w'?'b':'w';
+   s='CHECKMATE - '+(mode==='game'?(winner===humanColor?'YOU WIN!':'STOCKFISH WINS'):(winner==='w'?'WHITE':'BLACK')+' WINS');
+  }else if(game.in_draw())s='GAME DRAWN';
+  else{
+   const side=game.turn()==='w'?'WHITE':'BLACK';
+   if(mode==='game')s=(game.in_check()?'CHECK! ':'')+(game.turn()===humanColor?'YOUR MOVE ('+side+')':(engineReady?'STOCKFISH THINKING...':'LOADING STOCKFISH...'));
+   else if(mode==='setup')s='SET UP A NEW GAME';
+   else s=(game.in_check()?'CHECK - ':'')+side+' TO MOVE';
+  }
+  if(mode==='game')s+='  IQ='+level;
+  $('status').textContent=s;
+ }
+ function render(){
+  const b=$('board');b.innerHTML='';
+  const order=[0,1,2,3,4,5,6,7],rev=[7,6,5,4,3,2,1,0];
+  const rows=flipped?rev:order,cols=flipped?rev:order;
+  const hist=game.history({verbose:true}),lastMove=hist[hist.length-1];
+  const targets=selected?game.moves({square:selected,verbose:true}):[];
+  rows.forEach(r=>cols.forEach(c=>{
+   const sq=files[c]+(8-r),piece=game.get(sq),el=document.createElement('button');
+   el.className='square '+((r+c)%2?'dark':'light');el.dataset.sq=sq;
+   el.setAttribute('aria-label',sq+(piece?' '+(piece.color==='w'?'white':'black')+' '+piece.type:''));
+   if(selected===sq)el.classList.add('selected');
+   if(lastMove&&(lastMove.from===sq||lastMove.to===sq))el.classList.add('last');
+   if(piece){const p=document.createElement('span');p.className='pc';p.innerHTML=pieceSvg(piece.type,piece.color);el.appendChild(p);}
+   if(targets.some(m=>m.to===sq))el.classList.add(piece?'capture':'target');
+   el.addEventListener('click',()=>squareClick(sq));b.appendChild(el);
+  }));
+  $('evalbar').classList.toggle('flipped',flipped);
+  $('ranks').innerHTML=rows.map(r=>'<span>'+(8-r)+'</span>').join('');
+  $('filesrow').innerHTML=cols.map(c=>'<span>'+files[c].toUpperCase()+'</span>').join('');
+  $('setup').style.display=mode==='setup'?'flex':'none';
+  $('forward').style.display=mode==='game'?'none':'';
+  $('play').style.display=mode==='game'?'none':'';
+  $('thinkrow').style.display=mode==='game'?'none':'';
+  $('back').textContent=mode==='game'?'< TAKEBACK':'< BACK';
+  updateStatus();renderMoves();
+ }
+ function renderMoves(){
+  const box=$('moves');const hist=game.history({verbose:true});
+  if(!hist.length){box.textContent='NO MOVES YET';return;}
+  box.innerHTML='';
+  hist.forEach((m,i)=>{
+   if(i%2===0){const n=document.createElement('b');n.textContent=(Math.floor(i/2)+1)+'. ';box.appendChild(n);}
+   const s=document.createElement('span');s.className='move'+(i===hist.length-1?' active':'');s.textContent=m.san;
+   if(mode!=='game')s.addEventListener('click',()=>replay(i+1));
+   box.appendChild(s);
+  });
+  box.scrollTop=box.scrollHeight;
+ }
+ function setBar(pct){$('evalfill').style.height=Math.max(2,Math.min(98,pct))+'%';}
+ function resetReadouts(){$('eval').textContent='—';setBar(50);$('pv').textContent='AWAITING ENGINE ANALYSIS...';$('depth').textContent='DEPTH — / NODES —';}
+
+ /* ---------- moves by the player ---------- */
+ function squareClick(sq){
+  if(mode==='setup')return;
+  if(mode==='game'&&(game.turn()!==humanColor||gameOver()||playWanted))return;
+  if(selected){
+   const m=game.moves({square:selected,verbose:true}).find(x=>x.to===sq);
+   if(m){
+    let promotion='q';
+    if(m.flags.includes('p')){const x=prompt('Promote to: q, r, b, n','q');promotion=(x||'q').toLowerCase();if(!'qrbn'.includes(promotion)||promotion.length!==1)return;}
+    game.move({from:selected,to:sq,promotion});selected=null;saveState();render();
+    if(mode==='game'){if(!gameOver())requestEngineMove();}else analyse();
+    return;
+   }
+  }
+  const p=game.get(sq);selected=p&&p.color===game.turn()?sq:null;render();
+ }
+
+ /* ---------- engine ---------- */
+ const CDN1='https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/',CDN2='https://unpkg.com/stockfish@19.0.1/bin/';
+ const WJS='stockfish-19-lite-single.js',WWASM='stockfish-19-lite-single.wasm',AJS='stockfish-19-asm.js';
+ const ATTEMPTS=[
+  {label:'JSDELIVR',base:CDN1,js:WJS,wasm:WWASM},
+  {label:'UNPKG',base:CDN2,js:WJS,wasm:WWASM},
+  {label:'BACKUP ENGINE (SLOW)',base:CDN1,js:AJS,wasm:null},
+  {label:'BACKUP ENGINE 2 (SLOW)',base:CDN2,js:AJS,wasm:null}
+ ];
+ let attempt=0,loadTimer=null,uciTimer=null,lastError='';
+ const eName=()=>'STOCKFISH 19 '+(ATTEMPTS[Math.min(attempt,ATTEMPTS.length-1)].wasm?'LITE':'ASM');
+ // The worker is created from a blob, so it cannot find the .wasm "next to" the script.
+ // We redirect any .wasm request inside the worker to the CDN copy.
+ function bootstrapFor(A){
+  return 'var BASE='+JSON.stringify(A.base)+',WASM='+JSON.stringify(A.wasm)+';'+
+   'if(WASM){var _f=self.fetch;if(_f){self.fetch=function(u,o){var s=String((u&&u.url)||u);if(/\\.wasm(\\?|#|$)/.test(s))s=BASE+WASM;return _f.call(self,s,o);};}'+
+   'var _o=self.XMLHttpRequest&&XMLHttpRequest.prototype.open;if(_o){XMLHttpRequest.prototype.open=function(m,u){var a=[].slice.call(arguments);if(/\\.wasm(\\?|#|$)/.test(String(u)))a[1]=BASE+WASM;return _o.apply(this,a);};}'+
+   'self.Module=self.Module||{};self.Module.locateFile=function(p){return /\\.wasm$/.test(p)?BASE+WASM:BASE+p;};}'+
+   'importScripts(BASE+'+JSON.stringify(A.js)+');';
+ }
+ function stopTimers(){clearTimeout(loadTimer);clearInterval(uciTimer);}
+ function failWorker(w,reason){
+  if(worker!==w)return;
+  stopTimers();try{w.terminate();}catch(e){}
+  worker=null;engineReady=false;busy=false;queued=null;lastError=reason;
+  launch(attempt+1);
+ }
+ function launch(i){
+  attempt=i;
+  if(i>=ATTEMPTS.length){
+   attempt=ATTEMPTS.length-1;worker=null;
+   $('engineStatus').textContent='ENGINE FAILED ('+String(lastError).slice(0,60).toUpperCase()+'). TAP ANALYSE TO RETRY.';
+   updateStatus();return;
+  }
+  const A=ATTEMPTS[i];
+  $('engineStatus').textContent='LOADING STOCKFISH - '+A.label+' ('+(i+1)+'/'+ATTEMPTS.length+')...';
+  let w;
+  try{w=new Worker(URL.createObjectURL(new Blob([bootstrapFor(A)],{type:'text/javascript'})));}
+  catch(e){lastError=(e&&e.message)||'WORKER BLOCKED';launch(i+1);return;}
+  worker=w;engineReady=false;busy=false;
+  let gotUci=false;
+  loadTimer=setTimeout(()=>failWorker(w,'TIMEOUT'),A.wasm?30000:60000);
+  uciTimer=setInterval(()=>{if(!gotUci&&worker===w)w.postMessage('uci');},3000);
+  w.onerror=ev=>{if(ev&&ev.preventDefault)ev.preventDefault();failWorker(w,(ev&&ev.message)||'LOAD ERROR');};
+  w.onmessage=e=>{
+   if(worker!==w)return;
+   const line=String(e.data||'');
+   if(line==='uciok'){if(gotUci)return;gotUci=true;clearInterval(uciTimer);w.postMessage('isready');}
+   else if(line==='readyok'){
+    engineReady=true;stopTimers();$('engineStatus').textContent=eName()+' // READY';
+    if(wantSearch){const k=wantSearch;wantSearch=null;startSearch(k);}
+    updateStatus();
+   }
+   else if(line.startsWith('info ')){
+    if(queued)return;
+    const d=line.match(/depth (\d+)/),sc=line.match(/score (cp|mate) (-?\d+)/),pv=line.match(/ pv (.+)$/),nodes=line.match(/nodes (\d+)/);
+    if(d)$('depth').textContent='DEPTH '+d[1]+' / NODES '+(nodes?Number(nodes[1]).toLocaleString():'—');
+    if(sc){
+     const sign=searchTurn==='w'?1:-1,n=Number(sc[2])*sign;
+     if(sc[1]==='mate'){$('eval').textContent=(n>0?'+':'-')+'M'+Math.abs(Number(sc[2]));setBar(n>0?100:0);}
+     else{$('eval').textContent=(n>0?'+':'')+(n/100).toFixed(2);setBar(100/(1+Math.exp(-0.004*n)));}
+    }
+    if(pv)$('pv').textContent=pv[1].split(' ').slice(0,12).join(' ').toUpperCase();
+   }
+   else if(line.startsWith('bestmove ')){
+    busy=false;
+    if(queued){const k=queued;queued=null;runSearch(k);return;}
+    const mv=line.split(' ')[1];
+    latestBest=(mv&&mv!=='(none)')?mv:null;
+    $('engineStatus').textContent=eName()+' // READY';
+    if(searchKind==='play'&&playWanted){playWanted=false;makeBest();}
+    updateStatus();
+   }
+  };
+  w.postMessage('uci');
+ }
+ function initEngine(){if(worker)return;lastError='';launch(0);}
+ function startSearch(kind){
+  if(!worker)initEngine();
+  if(!engineReady){wantSearch=kind;return;}
+  if(busy){queued=kind;worker.postMessage('stop');return;}
+  runSearch(kind);
+ }
+ function runSearch(kind){
+  if(gameOver()){$('eval').textContent='—';$('pv').textContent='GAME OVER';playWanted=false;updateStatus();return;}
+  searchKind=kind;searchTurn=game.turn();latestBest=null;latestBestFen=game.fen();
+  let go;
+  if(kind==='play'){
+   const L=LEVELS[level-1];
+   worker.postMessage('setoption name Skill Level value '+L.skill);
+   go=L.depth?'go depth '+L.depth:'go movetime '+L.ms;
+  }else{
+   worker.postMessage('setoption name Skill Level value 20');
+   go='go movetime '+Math.max(1,Math.min(30,Number($('think').value)||3))*1000;
+  }
+  worker.postMessage('position fen '+latestBestFen);
+  worker.postMessage(go);
+  busy=true;
+  $('engineStatus').textContent=eName()+' // THINKING';
+ }
+ function analyse(){$('eval').textContent='...';$('pv').textContent='ENGINE THINKING';startSearch('analyse');}
+ function requestEngineMove(){playWanted=true;startSearch('play');updateStatus();}
+ function makeBest(){
+  if(!latestBest||latestBestFen!==game.fen())return false;
+  const m={from:latestBest.slice(0,2),to:latestBest.slice(2,4)};
+  if(latestBest.length>4)m.promotion=latestBest[4];
+  if(!game.move(m))return false;
+  latestBest=null;selected=null;saveState();render();
+  if(mode==='free')analyse();
+  return true;
+ }
+ function cancelEngine(){playWanted=false;queued=null;wantSearch=null;if(worker&&busy)worker.postMessage('stop');}
+
+ /* ---------- buttons ---------- */
+ $('analyse').onclick=()=>{if(mode==='game'&&playWanted)return;analyse();};
+ $('stop').onclick=()=>{cancelEngine();$('engineStatus').textContent=engineReady?eName()+' // READY':'ENGINE STOPPED';updateStatus();};
+ $('play').onclick=()=>{if(gameOver())return;requestEngineMove();};
+ $('back').onclick=()=>{
+  if(mode==='game'){
+   if(!game.history().length)return;
+   cancelEngine();
+   game.undo();
+   if(game.turn()!==humanColor&&game.history().length>0)game.undo();
+   selected=null;saveState();render();
+   if(game.turn()!==humanColor&&!gameOver())requestEngineMove();
+  }else if(cursor>0)replay(cursor-1);
+ };
+ $('forward').onclick=()=>{if(mode==='game')return;if(cursor<history.length){const m=history[cursor];game.move({from:m.from,to:m.to,promotion:m.promotion});cursor++;selected=null;render();}};
+ $('flip').onclick=()=>{flipped=!flipped;render();};
+ $('new').onclick=()=>{cancelEngine();mode='setup';game=new Chess();saveState();selected=null;flipped=false;resetReadouts();render();};
+ document.addEventListener('keydown',e=>{
+  if(mode==='game'||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.key==='ArrowLeft'){$('back').click();e.preventDefault();}
+  if(e.key==='ArrowRight'){$('forward').click();e.preventDefault();}
+ });
+
+ /* ---------- setup screen ---------- */
+ const lv=$('levels');
+ LEVELS.forEach((L,i)=>{const b=document.createElement('button');b.dataset.v=i+1;b.textContent=i+1;if(i+1===level)b.classList.add('on');lv.appendChild(b);});
+ $('lvlName').textContent=level+' - '+LEVELS[level-1].n;
+ document.querySelectorAll('#setup [data-group]').forEach(g=>g.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  g.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+  if(g.dataset.group==='side')sideChoice=b.dataset.v;
+  else{level=Number(b.dataset.v);$('lvlName').textContent=level+' - '+LEVELS[level-1].n;}
+ }));
+ $('start').onclick=()=>{
+  cancelEngine();
+  humanColor=sideChoice==='r'?(Math.random()<.5?'w':'b'):sideChoice;
+  mode='game';game=new Chess();saveState();selected=null;flipped=humanColor==='b';
+  resetReadouts();initEngine();
+  if(engineReady&&!busy)worker.postMessage('ucinewgame');
+  render();
+  if(humanColor==='b')requestEngineMove();
+ };
+ $('freeplay').onclick=()=>{cancelEngine();mode='free';game=new Chess();saveState();selected=null;flipped=false;resetReadouts();render();};
+
+ /* ---------- PGN ---------- */
+ $('pgnfile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const txt=await f.text();
+  pgnGames=txt.split(/(?=^\[Event\s)/m).map(x=>x.trim()).filter(x=>x&&/\[.*\]/.test(x));
+  if(!pgnGames.length)pgnGames=[txt];
+  const sel=$('gameSelect');sel.innerHTML='';
+  pgnGames.forEach((p,i)=>{
+   const opt=document.createElement('option');opt.value=i;
+   const ev=(p.match(/\[Event\s+"([^"]+)/)||[])[1]||'Game '+(i+1);
+   const white=(p.match(/\[White\s+"([^"]+)/)||[])[1]||'?';
+   const black=(p.match(/\[Black\s+"([^"]+)/)||[])[1]||'?';
+   opt.textContent=(i+1)+'. '+ev+' — '+white+' vs '+black;sel.appendChild(opt);
+  });
+  sel.disabled=false;
+  if(loadGame(0))$('pgninfo').textContent=pgnGames.length+' GAME(S) FOUND IN '+f.name.toUpperCase();
+  e.target.value='';
+ };
+ function loadGame(i){
+  const g=new Chess();
+  if(!g.load_pgn(pgnGames[i],{sloppy:true})){$('pgninfo').textContent='PGN ERROR: COULD NOT READ GAME '+(i+1);return false;}
+  cancelEngine();mode='free';game=g;selected=null;flipped=false;saveState();render();analyse();
+  return true;
+ }
+ $('gameSelect').onchange=e=>{loadGame(Number(e.target.value));};
+ $('export').onclick=()=>{
+  const blob=new Blob([game.pgn()+'\n'],{type:'application/x-chess-pgn'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='pet-chess-game.pgn';a.click();URL.revokeObjectURL(a.href);
+ };
+
+ saveState();render();initEngine();
+ setInterval(()=>{$('clock').textContent=new Date().toLocaleTimeString('en-GB');},1000);
+})();
+</script></body></html>
